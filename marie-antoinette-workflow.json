@@ -1,0 +1,646 @@
+{
+  "name": "Marie Antoinette Court Dress Research",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "cronExpression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Weekly Research Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Research Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/customsearch/v1",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {},
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "key",
+              "value": "={{$credentials.googleApi.apiKey}}"
+            },
+            {
+              "name": "cx",
+              "value": "={{$credentials.googleApi.searchEngineId}}"
+            },
+            {
+              "name": "q",
+              "value": "Marie Antoinette court dress \"robe de cour\" \"grand habit\" site:jstor.org OR site:academia.edu OR site:fashionhistorytimeline.org OR site:vam.ac.uk"
+            },
+            {
+              "name": "num",
+              "value": "10"
+            }
+          ]
+        }
+      },
+      "id": "google-search-academic",
+      "name": "Google Search - Academic Sources",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        460,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://collectionapi.metmuseum.org/public/collection/v1/search",
+        "options": {},
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "q",
+              "value": "Marie Antoinette court dress"
+            },
+            {
+              "name": "hasImages",
+              "value": "true"
+            },
+            {
+              "name": "dateBegin",
+              "value": "1774"
+            },
+            {
+              "name": "dateEnd",
+              "value": "1792"
+            }
+          ]
+        }
+      },
+      "id": "met-museum-api",
+      "name": "Met Museum API Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "options": {},
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "key",
+              "value": "={{$credentials.googleApi.apiKey}}"
+            },
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "Marie Antoinette court dress reconstruction historical sewing"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "order",
+              "value": "relevance"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "2020-01-01T00:00:00Z"
+            },
+            {
+              "name": "maxResults",
+              "value": "10"
+            }
+          ]
+        }
+      },
+      "id": "youtube-api",
+      "name": "YouTube API Search",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        460,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://collections.chateauversailles.fr/api/search",
+        "options": {},
+        "queryParametersUi": {
+          "parameter": [
+            {
+              "name": "query",
+              "value": "Marie Antoinette dress court"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      },
+      "id": "versailles-api",
+      "name": "Palace of Versailles API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        460,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge all search results into a single array for processing\nconst allResults = [];\n\n// Process Google Academic Results\nif ($input.first().json?.items) {\n  $input.first().json.items.forEach(item => {\n    allResults.push({\n      source: 'academic',\n      title: item.title,\n      snippet: item.snippet,\n      link: item.link,\n      displayLink: item.displayLink,\n      credibility: 'high'\n    });\n  });\n}\n\n// Process Met Museum Results  \nif ($input.all().find(item => item.json?.objectIDs)) {\n  const metResults = $input.all().find(item => item.json?.objectIDs);\n  if (metResults.json.objectIDs) {\n    metResults.json.objectIDs.slice(0, 5).forEach(id => {\n      allResults.push({\n        source: 'museum',\n        objectId: id,\n        link: `https://www.metmuseum.org/art/collection/search/${id}`,\n        credibility: 'high'\n      });\n    });\n  }\n}\n\n// Process YouTube Results\nif ($input.all().find(item => item.json?.items)) {\n  const ytResults = $input.all().find(item => item.json?.items && item.json.items[0]?.id?.videoId);\n  if (ytResults?.json?.items) {\n    ytResults.json.items.forEach(item => {\n      allResults.push({\n        source: 'youtube',\n        title: item.snippet.title,\n        description: item.snippet.description,\n        videoId: item.id.videoId,\n        link: `https://www.youtube.com/watch?v=${item.id.videoId}`,\n        publishedAt: item.snippet.publishedAt,\n        credibility: 'medium'\n      });\n    });\n  }\n}\n\n// Process Versailles Results\nif ($input.all().find(item => item.json?.results)) {\n  const versaillesResults = $input.all().find(item => item.json?.results);\n  if (versaillesResults.json.results) {\n    versaillesResults.json.results.forEach(item => {\n      allResults.push({\n        source: 'versailles',\n        title: item.title,\n        description: item.description,\n        link: item.url,\n        credibility: 'high'\n      });\n    });\n  }\n}\n\nreturn allResults.map(result => ({ json: result }));"
+      },
+      "id": "merge-search-results",
+      "name": "Merge Search Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "anthropicApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "claude-3-sonnet-20240229"
+            },
+            {
+              "name": "max_tokens",
+              "value": "4000"
+            },
+            {
+              "name": "system",
+              "value": "You are a fashion historian specializing in Marie Antoinette's court dress (1774-1792). Analyze content focusing on: Grand Habit de Cour construction and etiquette, seasonal court dress variations, political symbolism in fabric/color choices, technical construction details, primary source citations. Extract information as structured JSON with fields: garment_type, construction_details, materials, colors, occasions, political_context, dates, measurements, sources, scholarly_debates, summary."
+            },
+            {
+              "name": "messages",
+              "value": "=[{\"role\": \"user\", \"content\": \"Analyze this research content about Marie Antoinette's court dress:\\n\\nTitle: {{ $json.title }}\\nSource: {{ $json.source }}\\nContent: {{ $json.snippet || $json.description || 'No content available' }}\\nLink: {{ $json.link }}\\nCredibility: {{ $json.credibility }}\"}]"
+            }
+          ]
+        }
+      },
+      "id": "claude-analyzer",
+      "name": "Claude Content Analyzer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        900,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Claude's response and structure the data\nconst claudeResponse = $input.first().json;\nlet analysisResult;\n\ntry {\n  // Extract the content from Claude's response format\n  const content = claudeResponse.content?.[0]?.text || claudeResponse.content || '';\n  \n  // Try to parse JSON from Claude's response\n  const jsonMatch = content.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    analysisResult = JSON.parse(jsonMatch[0]);\n  } else {\n    // If no JSON found, create structured data from the text\n    analysisResult = {\n      garment_type: 'Unknown',\n      construction_details: content,\n      materials: [],\n      colors: [],\n      occasions: [],\n      political_context: '',\n      dates: '',\n      measurements: '',\n      sources: $input.first().json.source || 'Unknown',\n      scholarly_debates: '',\n      summary: content.substring(0, 500)\n    };\n  }\n} catch (error) {\n  console.log('Error parsing Claude response:', error);\n  analysisResult = {\n    garment_type: 'Parse Error',\n    construction_details: 'Failed to parse Claude response',\n    materials: [],\n    colors: [],\n    occasions: [],\n    political_context: '',\n    dates: '',\n    measurements: '',\n    sources: 'Error',\n    scholarly_debates: '',\n    summary: 'Processing error occurred',\n    error: error.message\n  };\n}\n\n// Add metadata from original search result\nanalysisResult.original_title = $('merge-search-results').first().$json.title;\nanalysisResult.original_link = $('merge-search-results').first().$json.link;\nanalysisResult.credibility = $('merge-search-results').first().$json.credibility;\nanalysisResult.research_date = new Date().toISOString();\nanalysisResult.research_status = 'New';\n\nreturn [{ json: analysisResult }];"
+      },
+      "id": "structure-analysis",
+      "name": "Structure Analysis Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "garment_type_exists",
+              "leftValue": "={{ $json.garment_type }}",
+              "rightValue": "Unknown",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "not_error",
+              "leftValue": "={{ $json.garment_type }}",
+              "rightValue": "Parse Error",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combineOperation": "all"
+        }
+      },
+      "id": "quality-filter",
+      "name": "Quality Filter",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2Api",
+        "resource": "databasePage",
+        "operation": "create",
+        "databaseId": "={{ $credentials.notionApi.databaseId }}",
+        "title": "={{ $json.original_title || $json.garment_type || 'Court Dress Research' }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Type",
+              "multiSelectValue": "={{ $json.garment_type ? [$json.garment_type] : [] }}"
+            },
+            {
+              "key": "Materials",
+              "multiSelectValue": "={{ $json.materials || [] }}"
+            },
+            {
+              "key": "Colors", 
+              "multiSelectValue": "={{ $json.colors || [] }}"
+            },
+            {
+              "key": "Occasions",
+              "multiSelectValue": "={{ $json.occasions || [] }}"
+            },
+            {
+              "key": "Date Range",
+              "richTextValue": "={{ $json.dates || 'Unknown' }}"
+            },
+            {
+              "key": "Construction Details",
+              "richTextValue": "={{ $json.construction_details || 'No details available' }}"
+            },
+            {
+              "key": "Political Context",
+              "richTextValue": "={{ $json.political_context || 'None noted' }}"
+            },
+            {
+              "key": "Sources",
+              "urlValue": "={{ $json.original_link || '' }}"
+            },
+            {
+              "key": "Credibility",
+              "selectValue": "={{ $json.credibility || 'medium' }}"
+            },
+            {
+              "key": "Research Status",
+              "selectValue": "New"
+            },
+            {
+              "key": "AI Summary",
+              "richTextValue": "={{ $json.summary || 'No summary available' }}"
+            },
+            {
+              "key": "Scholarly Debates",
+              "richTextValue": "={{ $json.scholarly_debates || 'None identified' }}"
+            }
+          ]
+        }
+      },
+      "id": "notion-create-entry",
+      "name": "Create Notion Entry",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Create a summary of all processed entries\nconst entries = $input.all();\nconst summary = {\n  total_entries: entries.length,\n  sources_processed: {},\n  garment_types_found: {},\n  high_credibility_count: 0,\n  research_date: new Date().toISOString().split('T')[0]\n};\n\nentries.forEach(entry => {\n  const data = entry.json;\n  \n  // Count sources\n  const source = data.credibility || 'unknown';\n  summary.sources_processed[source] = (summary.sources_processed[source] || 0) + 1;\n  \n  // Count garment types\n  const garmentType = data.garment_type || 'Unknown';\n  summary.garment_types_found[garmentType] = (summary.garment_types_found[garmentType] || 0) + 1;\n  \n  // Count high credibility sources\n  if (data.credibility === 'high') {\n    summary.high_credibility_count++;\n  }\n});\n\n// Create key findings\nsummary.key_findings = [];\nif (summary.garment_types_found['Grand Habit de Cour']) {\n  summary.key_findings.push(`Found ${summary.garment_types_found['Grand Habit de Cour']} references to Grand Habit de Cour`);\n}\nif (summary.high_credibility_count > 0) {\n  summary.key_findings.push(`${summary.high_credibility_count} high-credibility sources processed`);\n}\n\n// Suggest research gaps\nsummary.suggested_research = [\n  'Court dress seasonal variations',\n  'Specific construction techniques for court trains',\n  'Political symbolism in fabric choices during different periods',\n  'Comparison with other European court dress of the same period'\n];\n\nreturn [{ json: summary }];"
+      },
+      "id": "generate-summary",
+      "name": "Generate Research Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "research@yourdomain.com",
+        "toEmail": "your-email@domain.com",
+        "subject": "Marie Antoinette Court Dress Research - Weekly Summary {{ $json.research_date }}",
+        "emailType": "html",
+        "message": "=<h2>Weekly Research Summary</h2>\n\n<p><strong>Date:</strong> {{ $json.research_date }}</p>\n<p><strong>Total Entries Added:</strong> {{ $json.total_entries }}</p>\n<p><strong>High-Credibility Sources:</strong> {{ $json.high_credibility_count }}</p>\n\n<h3>Sources Processed:</h3>\n<ul>\n{% for source, count in $json.sources_processed %}\n  <li>{{ source }}: {{ count }} entries</li>\n{% endfor %}\n</ul>\n\n<h3>Garment Types Found:</h3>\n<ul>\n{% for type, count in $json.garment_types_found %}\n  <li>{{ type }}: {{ count }} references</li>\n{% endfor %}\n</ul>\n\n<h3>Key Findings:</h3>\n<ul>\n{% for finding in $json.key_findings %}\n  <li>{{ finding }}</li>\n{% endfor %}\n</ul>\n\n<h3>Suggested Research Areas:</h3>\n<ul>\n{% for suggestion in $json.suggested_research %}\n  <li>{{ suggestion }}</li>\n{% endfor %}\n</ul>\n\n<p><em>This summary was generated automatically by your Marie Antoinette court dress research workflow.</em></p>"
+      },
+      "id": "email-summary",
+      "name": "Email Research Summary",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2000,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has_entries",
+              "leftValue": "={{ $json.total_entries }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        }
+      },
+      "id": "check-entries-exist",
+      "name": "Check Entries Exist",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Error handling and logging\nconst errorInfo = {\n  timestamp: new Date().toISOString(),\n  error_type: 'No entries processed',\n  message: 'The research workflow completed but no valid entries were created',\n  possible_causes: [\n    'Search APIs returned no results',\n    'Claude analysis failed to parse content',\n    'Quality filter rejected all entries',\n    'API rate limits reached'\n  ],\n  next_steps: [\n    'Check API credentials and rate limits',\n    'Verify search terms are returning results',\n    'Review Claude analysis system prompt',\n    'Check Notion database configuration'\n  ]\n};\n\nconsole.log('Workflow completed with no entries:', errorInfo);\nreturn [{ json: errorInfo }];"
+      },
+      "id": "error-handler",
+      "name": "Error Handler - No Entries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        450
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly Research Schedule": {
+      "main": [
+        [
+          {
+            "node": "Google Search - Academic Sources",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Met Museum API Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "YouTube API Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Palace of Versailles API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Research Trigger": {
+      "main": [
+        [
+          {
+            "node": "Google Search - Academic Sources",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Met Museum API Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "YouTube API Search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Palace of Versailles API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Search - Academic Sources": {
+      "main": [
+        [
+          {
+            "node": "Merge Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Met Museum API Search": {
+      "main": [
+        [
+          {
+            "node": "Merge Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube API Search": {
+      "main": [
+        [
+          {
+            "node": "Merge Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Palace of Versailles API": {
+      "main": [
+        [
+          {
+            "node": "Merge Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Search Results": {
+      "main": [
+        [
+          {
+            "node": "Claude Content Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Content Analyzer": {
+      "main": [
+        [
+          {
+            "node": "Structure Analysis Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structure Analysis Data": {
+      "main": [
+        [
+          {
+            "node": "Quality Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Filter": {
+      "main": [
+        [
+          {
+            "node": "Create Notion Entry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Create Notion Entry": {
+      "main": [
+        [
+          {
+            "node": "Generate Research Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Research Summary": {
+      "main": [
+        [
+          {
+            "node": "Check Entries Exist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Entries Exist": {
+      "main": [
+        [
+          {
+            "node": "Email Research Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Handler - No Entries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "id": "historical-research",
+      "name": "Historical Research"
+    },
+    {
+      "id": "fashion-history", 
+      "name": "Fashion History"
+    },
+    {
+      "id": "marie-antoinette",
+      "name": "Marie Antoinette"
+    }
+  ],
+  "triggerCount": 2,
+  "updatedAt": "2024-01-15T10:00:00.000Z",
+  "versionId": "1"
+}
